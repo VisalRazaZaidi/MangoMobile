@@ -66,6 +66,8 @@ type State = {
   duplicateRunning: boolean
   duplicateOptions: DuplicateScanOptions
   mediaBuckets: MediaBucket[]
+  mediaKind: 'all' | 'downloads' | import('@shared/types').MediaItem['kind']
+  mediaError: string
   mediaLoading: boolean
   apps: AppListResult | null
   appsLoading: boolean
@@ -106,6 +108,8 @@ export const state = reactive<State>({
   duplicateRunning: false,
   duplicateOptions: { minSizeBytes: 4096, maxGroups: 200, fullHash: true },
   mediaBuckets: [],
+  mediaKind: 'all',
+  mediaError: '',
   mediaLoading: false,
   apps: null,
   appsLoading: false,
@@ -448,9 +452,11 @@ export function duplicateRemovalCandidates(group: DuplicateGroup): FileEntry[] {
 export async function loadMedia(): Promise<void> {
   if (!state.summary) return
   state.mediaLoading = true
+  state.mediaError = ''
   try {
     state.mediaBuckets = await window.api.media.buckets()
   } catch (error) {
+    state.mediaError = messageOf(error)
     toast('error', 'Could not read media', messageOf(error))
   } finally {
     state.mediaLoading = false
@@ -562,6 +568,7 @@ export async function saveSettings(patch: Partial<Settings>): Promise<void> {
 export async function go(view: ViewKey): Promise<void> {
   state.view = view
   if (!state.summary) return
+  if (view === 'overview') state.summary = await window.api.scan.cached()
   if (view === 'overview' || view === 'analysis') await loadTree(state.treePath || undefined)
   if (view === 'large') await loadLargeFiles()
   if (view === 'clean') await loadPreview()

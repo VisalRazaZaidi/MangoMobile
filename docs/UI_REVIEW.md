@@ -32,3 +32,14 @@ Independent Hallmark finish review requested four fixes: two-column summary card
 - Hallmark static sweep reduced 65 Floor failures to zero. Existing spacing is retained on record. Its remaining video-poster Reflex is a static-parser limitation: Vue supplies `:poster="videoPoster"` dynamically. Electron is bootstrapped through its preload bridge; Hallmark's standalone HTML render tier did not run. The real Electron screenshots and checks above provide the rendered verification.
 
 The screenshots contain labelled demo data. A physical phone was not mutated or used for this review.
+
+
+## 0.1.3 category browsing update (2026-12-14)
+
+Overview now leads with seven disjoint file categories, combining screenshot and ordinary image totals in Images. Downloads is a non-additive shortcut. All totals explicitly describe scanned shared storage, not the device's full used capacity. Categories reuse the index and typed media bridge; no new device commands were introduced.
+
+The Media screen searches the full returned index, sorts by size/date/filename, and renders 100 rows per page. Its compact filter toolbar keeps actual files visible immediately. Existing preview and confirmed cleanup flows remain in place. Overview refreshes buckets after navigation so cleanup elsewhere does not leave stale category counters.
+
+Visual evidence: `ui-review/overview.png`, `ui-review/media.png` and `ui-review/overview-light-1080.png` are labelled demo captures. Dark/light surfaces and spacing retain the Mango yellow identity. Static Hallmark scan: zero Floor failures; existing style warnings remain, including inherited spacing and neutral light surfaces. No render-tier lint claim; real Electron demo captures were inspected instead.
+
+Validation: typecheck passed, 46 unit tests passed, and final demo smoke passed 21/21 checks (including category navigation/search, preview, scrolling, cleanup and restore). No real-phone mutation was performed.

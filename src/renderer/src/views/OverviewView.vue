@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { openPreview } from '@/preview'
 import { computed, onMounted, ref, watch } from 'vue'
-import { go, scan, state } from '@/store'
+import { go, scan, state, loadMedia } from '@/store'
 import { formatBytes, formatCount, formatDuration, percent } from '@/lib/format'
 import Icon from '@/components/Icon.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import CategoryCards from '@/components/CategoryCards.vue'
 import Treemap from '@/components/Treemap.vue'
 import type { RuleScanResult, TreeView } from '@shared/types'
 
@@ -19,6 +20,7 @@ const totalSpace = computed(() => volume.value?.totalBytes ?? 0)
 
 async function loadOverview(): Promise<void> {
   if (!state.summary) return
+  await loadMedia()
   rootTree.value = await window.api.analysis.tree(state.summary.root)
   const defaults = state.rules.filter((rule) => rule.defaultSelected).map((rule) => rule.id)
   const preview = await window.api.cleanup.preview(defaults)
@@ -98,6 +100,20 @@ async function openInAnalysis(path: string): Promise<void> {
       </div>
     </div>
 
+    <section class="category-section">
+      <div class="card-head">
+        <div><h3 class="card-title">Browse by category</h3>
+          <p class="card-sub">Scanned files only. System and restricted app data may not be included.</p></div>
+        <button class="btn btn-sm" @click="state.mediaKind = 'all'; go('media')">All files</button>
+      </div>
+      <CategoryCards />
+      <div class="row category-shortcuts">
+        <button class="btn" @click="state.mediaKind = 'downloads'; go('media')"><Icon name="download" :size="16" /> Downloads</button>
+        <button class="btn" @click="go('apps')"><Icon name="apps" :size="16" /> Installed apps</button>
+        <span class="faint">Downloads are already included in the categories above.</span>
+      </div>
+    </section>
+
     <div class="grid cols-2" style="grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start">
       <div class="card">
         <div class="card-head">
@@ -166,7 +182,7 @@ async function openInAnalysis(path: string): Promise<void> {
         <div v-if="state.summary.warnings.length" class="card tight">
           <div class="card-title" style="margin-bottom: 8px">Device notes</div>
           <div class="stack" style="gap: 6px; font-size: 12px; color: var(--text-dim)">
-            <div v-for="warning in state.summary.warnings" :key="warning">â€¢ {{ warning }}</div>
+            <div v-for="warning in state.summary.warnings" :key="warning">• {{ warning }}</div>
           </div>
         </div>
       </div>

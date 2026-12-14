@@ -1062,3 +1062,32 @@ input:not([type="checkbox"]):not([type="radio"]), select, textarea { border-colo
 @container (max-width: 520px) {
   .grid.cols-4 { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* Category-first storage browser: Mango identity, quieter surfaces. */
+:root { --bg: #101216; --bg-soft: #14171b; --panel: #191d23; --panel-2: #20252d; --border: #303641; --border-soft: #252b34; }
+:root[data-theme='light'] { --bg: #f5f6f8; --bg-soft: #eef0f3; --panel: #ffffff; --panel-2: #f3f5f7; --border: #dce1e8; --border-soft: #e8ebf0; }
+.page-title { font-size: 26px; letter-spacing: -0.5px; }
+.card, .kpi { border-radius: 16px; box-shadow: none; }
+.kpi-label { text-transform: none; letter-spacing: 0; }
+.btn-primary { background: var(--accent); color: var(--brand-ink); }
+:root { --primary-fill: #ffb020; }
+.btn-primary { background: var(--primary-fill); }
+.nav-item { border-radius: 10px; }
+.category-section { display: grid; gap: 18px; }
+.category-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.category-card { display: flex; align-items: center; gap: 18px; padding: 22px; border: 1px solid var(--border-soft); border-radius: 16px; background: var(--panel); color: var(--text-dim); text-align: left; cursor: pointer; white-space: normal; }
+.category-card:hover { background: var(--panel-2); border-color: var(--input-edge); }
+.category-card.selected { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.category-card > svg { flex-shrink: 0; }
+.category-copy { display: grid; gap: 5px; min-width: 0; }
+.category-label { color: var(--text); font-size: 14px; font-weight: 600; }
+.category-copy strong { color: var(--text); font-size: 23px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.category-copy .muted { font-size: 12px; }
+.category-shortcuts { flex-wrap: wrap; gap: 12px; }
+.category-shortcuts .faint { font-size: 12px; }
+select { padding: 8px 12px; color: var(--text); background: var(--panel-2); border: 1px solid var(--input-edge); border-radius: 8px; }
+@media (max-width: 1200px) { .category-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .category-card { padding: 16px; gap: 12px; } }
+
+.category-card:active:not(:disabled) { background: var(--accent-soft); }
+.category-card:disabled { background: var(--panel-2); color: var(--text-faint); cursor: wait; }

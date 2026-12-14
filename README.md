@@ -24,6 +24,10 @@ Windows treats a phone as a media device. Every folder expansion round-trips ove
 
 ## Features
 
+Version 0.1.3 adds category cards on Overview: Images (including screenshots), Videos, Audio, Documents, Archives, Installers and Other files, each with scanned size and file count. Downloads is a separate shortcut and is not added again to category totals. These figures describe scanned shared-storage files, not inaccessible system or private app storage.
+
+Open a category to search all its scanned files, sort by size/date/name and browse in pages of 100. The previous 400-file bucket limit is removed. The Mango palette is retained with quieter surfaces and clearer spacing in both themes.
+
 Click a filename in Deep Clean, Large Files, Media, Duplicates, Recycle Bin or Space Analysis to open the file preview panel. Supported images display in the panel; video and audio have playback controls; text files are shown as plain text. Other formats and unsupported codecs show file details. Preview reads a temporary copy over ADB; media is limited to 512 MB and text to 1 MB. Large files may take time to transfer. Close the panel with its close button or Escape. Checkboxes continue to select files for cleanup independently.
 
 Windows builds are written to `release/`. After both installers for the current version build successfully, `npm run build:win` removes older versioned installers from that folder.

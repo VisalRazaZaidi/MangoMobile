@@ -16,10 +16,10 @@ const BUCKET_ORDER: MediaItem['kind'][] = ['screenshot', 'video', 'image', 'audi
 
 /**
  * Media review buckets, derived from the existing index so no extra device traffic
- * is needed. Items are sorted newest-first inside a bucket so "what did I just take"
- * is the first thing you see.
+ * is needed. All items are returned by default, largest first. The UI paginates the full
+ * result so search can reach every file, including the small ones.
  */
-export function buildMediaBuckets(index: StorageIndex, limitPerBucket = 400): MediaBucket[] {
+export function buildMediaBuckets(index: StorageIndex, limitPerBucket = Number.POSITIVE_INFINITY): MediaBucket[] {
   const buckets = new Map<MediaItem['kind'], MediaItem[]>()
 
   for (const file of index.files) {

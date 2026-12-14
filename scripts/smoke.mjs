@@ -257,6 +257,26 @@ try {
     await new Promise((r) => setTimeout(r, 250))
   }
 
+  const categories = await evaluate(`(async () => {
+    for (let i = 0; i < 30 && !document.querySelector('.category-card'); i++) await new Promise(r => setTimeout(r, 100));
+    const cards = [...document.querySelectorAll('.category-card')];
+    const labels = cards.map(b => b.textContent);
+    cards.find(b => b.textContent.includes('Images')).click();
+    await new Promise(r => setTimeout(r, 500));
+    const selected = document.querySelector('.pill-toggle button.active')?.textContent;
+    const rows = document.querySelectorAll('tbody tr').length;
+    const sort = document.querySelector('[aria-label="Sort files"]');
+    sort.value = 'date'; sort.dispatchEvent(new Event('change', { bubbles: true }));
+    const search = document.querySelector('[aria-label="Search files"]');
+    search.value = 'no-such-file-xyz'; search.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 100));
+    const empty = document.querySelectorAll('tbody tr').length === 0;
+    [...document.querySelectorAll('.nav-item')].find(b => b.textContent.includes('Overview')).click();
+    await new Promise(r => setTimeout(r, 200));
+    return { count: cards.length, labels, selected, rows, empty };
+  })()`)
+  check('category cards navigate to searchable paginated image library', categories.count === 7 && categories.selected.includes('Images') && categories.rows > 0 && categories.rows <= 100 && categories.empty, JSON.stringify(categories))
+
   if (process.env.MANGO_UI_REVIEW === '1') {
     const { mkdirSync } = await import('node:fs')
     const directory = join(root, 'docs', 'ui-review')

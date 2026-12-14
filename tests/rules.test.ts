@@ -111,3 +111,18 @@ test('media buckets cover the whole index with consistent totals', async () => {
   assert.ok(buckets.some((bucket) => bucket.kind === 'video'))
   assert.ok(buckets.some((bucket) => bucket.kind === 'screenshot'))
 })
+
+
+test('category browsing includes files beyond the former 400 item cap', async () => {
+  const { StorageIndex } = await import('../src/main/core/storage-index')
+  const files = Array.from({ length: 605 }, (_, i) => ({ path: `/sdcard/DCIM/photo-${i}.jpg`, size: i + 1, mtime: i }))
+  files.push({ path: '/sdcard/Pictures/Screenshots/screen.png', size: 42, mtime: 1 })
+  const index = new StorageIndex('/sdcard', files, ['/sdcard', '/sdcard/DCIM'])
+  const buckets = buildMediaBuckets(index)
+  assert.equal(buckets.flatMap(b => b.items).length, 606)
+  assert.equal(buckets.reduce((n, b) => n + b.totalBytes, 0), index.totalBytes)
+  assert.ok(buckets.flatMap(b => b.items).some(f => f.path.endsWith('photo-0.jpg')))
+  const next = buildMediaBuckets(index.without(new Set([files[0].path])))
+  assert.equal(next.reduce((n, b) => n + b.count, 0), 605)
+  assert.equal(next.reduce((n, b) => n + b.totalBytes, 0), index.totalBytes - 1)
+})

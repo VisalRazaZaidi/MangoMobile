@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { openPreview } from '@/preview'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { loadMedia, refreshHistory, scan, state, toast } from '@/store'
 import { formatBytes, formatDate, relativeDays, shortPath } from '@/lib/format'
 import Icon from '@/components/Icon.vue'
@@ -8,7 +8,10 @@ import EmptyState from '@/components/EmptyState.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import type { MediaItem } from '@shared/types'
 
-const activeKind = ref<'all' | MediaItem['kind']>('all')
+const activeKind = computed({ get: () => state.mediaKind, set: value => { state.mediaKind = value } })
+const page = ref(1)
+const sort = ref('size')
+const pageSize = 100
 const search = ref('')
 const selection = ref<string[]>([])
 const showConfirm = ref(false)
@@ -18,8 +21,8 @@ const moveToTrash = ref(true)
 const kindIcons: Record<MediaItem['kind'], string> = {
   image: 'image',
   screenshot: 'image',
-  video: 'files',
-  audio: 'layers',
+  video: 'video',
+  audio: 'audio',
   document: 'files',
   archive: 'layers',
   apk: 'apps',
@@ -31,17 +34,30 @@ onMounted(async () => {
   if (state.summary && state.mediaBuckets.length === 0) await loadMedia()
 })
 
+const filters: { kind: MediaItem['kind']; label: string }[] = [
+  { kind: 'image', label: 'Images' }, { kind: 'video', label: 'Videos' },
+  { kind: 'audio', label: 'Audio' }, { kind: 'document', label: 'Documents' },
+  { kind: 'archive', label: 'Archives' }, { kind: 'apk', label: 'Installers' },
+  { kind: 'other', label: 'Other files' }
+]
+
 const totalBytes = computed(() => state.mediaBuckets.reduce((sum, bucket) => sum + bucket.totalBytes, 0))
 const totalCount = computed(() => state.mediaBuckets.reduce((sum, bucket) => sum + bucket.count, 0))
 
-const activeBucket = computed(() => state.mediaBuckets.find((bucket) => bucket.kind === activeKind.value) ?? null)
 
-const visible = computed(() => {
-  const base = activeKind.value === 'all' ? state.mediaBuckets.flatMap((bucket) => bucket.items) : activeBucket.value?.items ?? []
+const filtered = computed(() => {
+  const all = state.mediaBuckets.flatMap(bucket => bucket.items)
+  const base = all.filter(item => activeKind.value === 'all'
+    || (activeKind.value === 'downloads' ? ['download', 'downloads'].some(folder => item.path.toLowerCase().startsWith(`${state.summary?.root.toLowerCase()}/${folder}/`))
+      : activeKind.value === 'image' ? ['image', 'screenshot'].includes(item.kind) : item.kind === activeKind.value))
   const query = search.value.trim().toLowerCase()
-  const matched = query ? base.filter((item) => item.path.toLowerCase().includes(query) || item.group.toLowerCase().includes(query)) : base
-  return [...matched].sort((a, b) => b.size - a.size).slice(0, 600)
+  const matched = query ? base.filter(item => item.path.toLowerCase().includes(query) || item.group.toLowerCase().includes(query)) : base
+  return matched.sort((a, b) => sort.value === 'date' ? b.mtime - a.mtime : sort.value === 'name' ? a.path.split('/').pop()!.localeCompare(b.path.split('/').pop()!) || a.path.localeCompare(b.path) : b.size - a.size)
 })
+const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / pageSize)))
+const visible = computed(() => filtered.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+watch([activeKind, search, sort], () => { page.value = 1; selection.value = [] })
+watch(() => state.mediaBuckets, () => { page.value = 1; selection.value = [] })
 
 const selectedItems = computed(() => {
   const map = new Map<string, MediaItem>()
@@ -60,7 +76,7 @@ function selectVisible(): void {
   selection.value = visible.value.slice(0, 500).map((item) => item.path)
 }
 
-function chooseKind(kind: 'all' | MediaItem['kind']): void {
+function chooseKind(kind: 'all' | 'downloads' | MediaItem['kind']): void {
   activeKind.value = kind
   selection.value = []
 }
@@ -86,6 +102,7 @@ async function remove(): Promise<void> {
     selection.value = []
     showConfirm.value = false
     await Promise.all([loadMedia(), refreshHistory()])
+    state.summary = await window.api.scan.cached()
   } catch (error) {
     toast('error', 'Could not remove media', error instanceof Error ? error.message : String(error))
   } finally {
@@ -114,51 +131,27 @@ async function remove(): Promise<void> {
   </div>
 
   <template v-else>
-    <div class="grid cols-4">
-      <button
-        class="kpi"
-        style="text-align: left; cursor: pointer"
-        :style="{ borderColor: activeKind === 'all' ? 'var(--media-selection-edge)' : undefined }"
-        @click="chooseKind('all')"
-      >
-        <div class="kpi-label">Everything</div>
-        <div class="kpi-value">{{ formatBytes(totalBytes) }}</div>
-        <div class="kpi-note">{{ totalCount.toLocaleString() }} files in the index</div>
-      </button>
-      <button
-        v-for="bucket in state.mediaBuckets.slice(0, 3)"
-        :key="bucket.kind"
-        class="kpi"
-        style="text-align: left; cursor: pointer"
-        :style="{ borderColor: activeKind === bucket.kind ? 'var(--media-selection-edge)' : undefined }"
-        @click="chooseKind(bucket.kind)"
-      >
-        <div class="kpi-label">
-          <Icon :name="kindIcons[bucket.kind]" :size="13" style="vertical-align: -2px" /> {{ bucket.label }}
-        </div>
-        <div class="kpi-value">{{ formatBytes(bucket.totalBytes) }}</div>
-        <div class="kpi-note">{{ bucket.count.toLocaleString() }} files</div>
-      </button>
-    </div>
+    <p class="muted">{{ formatBytes(totalBytes) }} in {{ totalCount.toLocaleString() }} scanned files. System and restricted app data may not be included.</p>
 
     <div class="card tight">
       <div class="row wrap" style="gap: 12px">
         <div class="pill-toggle" style="flex-wrap: wrap">
           <button :class="{ active: activeKind === 'all' }" @click="chooseKind('all')">All</button>
+          <button :class="{ active: activeKind === 'downloads' }" @click="chooseKind('downloads')">Downloads</button>
           <button
-            v-for="bucket in state.mediaBuckets"
+            v-for="bucket in filters"
             :key="bucket.kind"
             :class="{ active: activeKind === bucket.kind }"
             @click="chooseKind(bucket.kind)"
           >
-            {{ bucket.label }} <span class="faint">{{ bucket.count }}</span>
+            {{ bucket.kind === 'image' ? 'Images' : bucket.label }}
           </button>
         </div>
 
         <div class="row" style="gap: 8px; flex: 1; min-width: 200px">
           <Icon name="search" :size="15" class="faint" />
           <input
-            v-model="search"
+            v-model="search" aria-label="Search files"
             placeholder="Filter by name or folder…"
             style="flex: 1; background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; color: var(--text); font-size: 13px; outline: none"
           />
@@ -166,7 +159,7 @@ async function remove(): Promise<void> {
 
         <div class="right row" style="gap: 8px">
           <span class="muted" style="font-size: 12px">
-            {{ visible.length }} of {{ activeKind === 'all' ? totalCount.toLocaleString() : (activeBucket?.count ?? 0).toLocaleString() }}
+            {{ filtered.length.toLocaleString() }} matches, {{ formatBytes(filtered.reduce((n, item) => n + item.size, 0)) }}
           </span>
           <button class="btn btn-sm" @click="selectVisible">Select shown</button>
           <button class="btn btn-sm" @click="selection = []">Clear</button>
@@ -175,19 +168,24 @@ async function remove(): Promise<void> {
           </button>
         </div>
       </div>
-      <div v-if="activeBucket" class="faint" style="font-size: 11.5px; margin-top: 8px">
-        Showing the largest {{ activeBucket.items.length }} of {{ activeBucket.count.toLocaleString() }} items in this bucket.
+      <div class="row wrap" style="margin-top: 16px; gap: 12px">
+        <label>Sort <select v-model="sort" aria-label="Sort files"><option value="size">Largest first</option><option value="date">Newest first</option><option value="name">Name</option></select></label>
+        <div class="right row" style="gap: 12px">
+          <button class="btn btn-sm" :disabled="page <= 1" @click="page--">Previous</button>
+          <span class="muted">Page {{ page }} of {{ pages }} · {{ visible.length }} shown</span>
+          <button class="btn btn-sm" :disabled="page >= pages" @click="page++">Next</button>
+        </div>
       </div>
     </div>
 
     <div class="card tight" style="padding: 0">
-      <div class="scroll-area" style="max-height: calc(100vh - 420px)">
+      <div class="scroll-area" style="max-height: 520px">
         <table class="table">
           <thead>
             <tr>
               <th style="width: 34px"></th>
               <th>File</th>
-              <th>Kind</th>
+              <th>Source</th>
               <th>Folder</th>
               <th class="num">Size</th>
               <th class="num">Modified</th>
@@ -196,7 +194,7 @@ async function remove(): Promise<void> {
           <tbody>
             <tr v-for="item in visible" :key="item.path">
               <td>
-                <input class="checkbox" type="checkbox" :checked="selection.includes(item.path)" @change="toggle(item.path)" />
+                <input class="checkbox" :aria-label="`Select ${item.path.split('/').pop()}`" type="checkbox" :checked="selection.includes(item.path)" @change="toggle(item.path)" />
               </td>
               <td class="path" :title="item.path"><button class="file-link" @click="openPreview(item)">{{ item.path.split('/').pop() }}</button></td>
               <td class="faint">

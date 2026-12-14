@@ -2,6 +2,8 @@
 defineProps<{ name: string; size?: number }>()
 
 const paths: Record<string, string> = {
+  video: 'M3 5h18v14H3zM10 9l5 3-5 3z',
+  audio: 'M9 18V5l11-2v13M9 8l11-2M9 18a3 3 0 11-3-3c2 0 3 1 3 3M20 16a3 3 0 11-3-3c2 0 3 1 3 3',
   dashboard:
     'M3 3h7v7H3zM14 3h7v4h-7zM14 10h7v11h-7zM3 13h7v8H3z',
   broom:
